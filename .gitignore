@@ -1,0 +1,82 @@
+# =========================
+# FIRE SUPPRESSION SYSTEM
+# =========================
+
+# Secrets / environment
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+fire_env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs & runtime data
+logs/
+reports/
+screenshots/
+*.log
+
+# Model files (large)
+*.pt
+*.pth
+*.onnx
+*.weights
+
+# Dataset / media files
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.avi
+*.mov
+
+# Temporary / backup files
+*.tmp
+*.bak
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
+
+# Build / dist
+build/
+dist/
+
+# Arduino temporary build files
+*.hex
+*.bin
+*.elf
+
+# Python packaging
+*.egg-info/
+.eggs/
+
+# Testing cache
+.pytest_cache/
+
+# Coverage
+.coverage
+htmlcov/
+
+# SQLite databases
+*.db
+*.sqlite3
+
+# Ignore duplicate experimental folder
+New folder/
+
+# Ignore downloaded/generated files
+downloads/

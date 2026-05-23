@@ -1,0 +1,340 @@
+================================================================================
+        AI FIRE DETECTION & SUPPRESSION SYSTEM — USER MANUAL
+================================================================================
+
+PROJECT FOLDER: C:\Sumit\hackathon\fire_suppression_system\
+
+--------------------------------------------------------------------------------
+1. FIRST TIME SETUP
+--------------------------------------------------------------------------------
+
+STEP 1 — Create virtual environment (only once)
+    python -m venv fire_env
+
+STEP 2 — Activate virtual environment
+    fire_env\Scripts\activate
+    You should see (fire_env) at the start of your terminal line.
+
+STEP 3 — Install all required packages (only once)
+    pip install -r requirements.txt
+
+STEP 4 — Download the AI model (only once)
+    python download_model.py
+    This saves fire_model.pt in your project folder.
+    NOTE: For better detection, replace fire_model.pt with a
+    fire-trained YOLOv8 model from https://universe.roboflow.com/
+    Search "fire detection YOLOv8" and download the .pt file.
+
+
+--------------------------------------------------------------------------------
+2. EVERY TIME YOU OPEN A NEW TERMINAL
+--------------------------------------------------------------------------------
+
+Always activate the virtual environment first:
+
+    cd C:\Sumit\hackathon\fire_suppression_system
+    fire_env\Scripts\activate
+
+You will see (fire_env) PS C:\... in your terminal.
+Never run main.py without activating the venv first.
+
+
+--------------------------------------------------------------------------------
+3. CONFIGURATION — config.py
+--------------------------------------------------------------------------------
+
+Open config.py and set these values before running:
+
+    SIMULATION_MODE
+        True  = run without Arduino (for testing)
+        False = run with real Arduino hardware
+
+    CAMERA_SOURCE
+        "webcam"    = use built-in or USB webcam on PC
+        "ip_webcam" = use phone camera via IP Webcam app
+
+    CAMERA_INDEX
+        0 = default webcam (only used when CAMERA_SOURCE = "webcam")
+
+    IP_WEBCAM_URL
+        Your phone's IP Webcam stream URL
+        Example: "http://192.168.1.5:8080/video"
+        (only used when CAMERA_SOURCE = "ip_webcam")
+
+    SERIAL_PORT
+        "COM3" = Arduino port on Windows
+        Check Device Manager → Ports to find your actual port number
+
+    FIRE_CONFIDENCE
+        0.50 = AI must be 50% confident to count as fire detection
+        Increase to reduce false alarms. Decrease to be more sensitive.
+
+    SMOKE_THRESHOLD
+        400 = MQ-2 sensor value above which smoke alert triggers
+
+    TEMP_THRESHOLD
+        50.0 = Temperature in Celsius above which temp alert triggers
+
+
+--------------------------------------------------------------------------------
+4. CAMERA SETUP
+--------------------------------------------------------------------------------
+
+OPTION A — PC Webcam
+    In config.py:
+        CAMERA_SOURCE = "webcam"
+        CAMERA_INDEX  = 0
+
+OPTION B — Phone Camera (IP Webcam app)
+    1. Install "IP Webcam" app from Google Play Store (Android only)
+    2. Open app → scroll to bottom → tap "Start Server"
+    3. Note the IP address shown e.g. http://192.168.1.5:8080
+    4. Make sure phone and PC are on the SAME WiFi network
+    5. In config.py:
+        CAMERA_SOURCE = "ip_webcam"
+        IP_WEBCAM_URL = "http://192.168.1.5:8080/video"
+           (replace 192.168.1.5 with your phone's actual IP)
+
+    To verify connection — open browser on PC and go to:
+        http://192.168.1.5:8080
+    If you see the IP Webcam page, connection is working.
+
+
+--------------------------------------------------------------------------------
+5. ARDUINO SETUP (Real Hardware Mode)
+--------------------------------------------------------------------------------
+
+WIRING:
+    MQ-2 Smoke Sensor   AOUT → A0
+    LM35 Temp Sensor    VOUT → A1
+    Pan Servo           SIG  → D9
+    Tilt Servo          SIG  → D10
+    Relay Module        IN   → D7
+    All VCC             →    5V
+    All GND             →    GND
+
+UPLOAD SKETCH:
+    1. Open Arduino IDE
+    2. Open fire_suppression.ino
+    3. Tools → Board → Arduino Uno
+    4. Tools → Port → select your COM port (e.g. COM3)
+    5. Click Upload (arrow button)
+
+VERIFY IT WORKS:
+    Tools → Serial Monitor → set baud rate to 9600
+    You should see lines like:
+        READY
+        SENSOR:85,27.3
+        SENSOR:87,27.4
+
+SET PORT IN CONFIG:
+    In config.py set SERIAL_PORT = "COM3" (your actual port)
+    In config.py set SIMULATION_MODE = False
+
+
+--------------------------------------------------------------------------------
+6. RUNNING THE SYSTEM
+--------------------------------------------------------------------------------
+
+    python main.py
+
+The dashboard window will open showing:
+    - Live camera feed with fire detection overlay
+    - Smoke and temperature sensor bars
+    - Zone and servo targeting info
+    - Suppression system status (STANDBY / ACTIVE)
+    - Status message at the bottom
+
+
+--------------------------------------------------------------------------------
+7. RUNNING IN SIMULATION MODE
+--------------------------------------------------------------------------------
+
+Make sure config.py has:
+    SIMULATION_MODE = True
+
+Run the system:
+    python main.py
+
+The console will show:
+    [Sim Controls]  F = trigger fire  |  R = reset  |  T = test voice
+
+KEYBOARD CONTROLS (click dashboard window first to give it focus):
+
+    T key — Test voice immediately
+            Speaks: "Test alert. Fire detected in zone 1."
+            Use this first to confirm audio is working.
+
+    F key — Trigger simulated fire
+            Smoke and temperature values start rising every second.
+            Watch what happens:
+              ~3 seconds  → Smoke crosses 400
+                           Voice: "Attention. Smoke detected.
+                                   Possible fire. Please check the area."
+                           Dashboard: ⚠ Early warning
+              ~5 seconds  → Temperature crosses 50°C
+                           2-of-3 signals confirmed
+                           Voice: "Warning. Fire detected in zone X.
+                                   Activating fire suppression system."
+                           Dashboard: 🔥 FIRE CONFIRMED
+                           Suppression: ACTIVE / SPRAYING
+
+    R key — Reset simulation
+            Clears fire, smoke and temp return to normal.
+            Voice: "Fire suppressed. Returning to standby."
+            Dashboard returns to green STANDBY.
+
+TESTING WITH A FIRE IMAGE:
+    In main.py, before system.initialize(), uncomment:
+        system._sim.set_test_image("fire_test.jpg")
+    Put fire_test.jpg in your project folder.
+    The AI model will analyse that image instead of the webcam.
+
+
+--------------------------------------------------------------------------------
+8. HOW THE ALERT SYSTEM WORKS
+--------------------------------------------------------------------------------
+
+The system uses a 2-out-of-3 voting approach:
+
+    Signal 1 — AI Vision    (YOLO model detects fire in camera frame)
+    Signal 2 — Smoke        (MQ-2 sensor reads above SMOKE_THRESHOLD)
+    Signal 3 — Temperature  (Temp sensor reads above TEMP_THRESHOLD)
+
+    0 of 3 active → Status: "Monitoring environment..."
+                    No alert. System watching.
+
+    1 of 3 active → EARLY WARNING
+                    Voice alert spoken naming which sensor triggered.
+                    Dashboard shows ⚠ Early warning message.
+                    Repeats every 20 seconds while signal is active.
+
+    2 of 3 active → FIRE CONFIRMED
+                    Voice alert spoken with zone number.
+                    Suppression system activates.
+                    Servos aim nozzle at fire location.
+                    Pump turns ON.
+                    Repeats every 6 seconds while fire is confirmed.
+
+    Fire clears  → Suppression deactivates.
+                   Servos return to center.
+                   Voice: "Fire suppressed. Returning to standby."
+
+
+--------------------------------------------------------------------------------
+9. ZONE SYSTEM
+--------------------------------------------------------------------------------
+
+The camera frame is divided into a 2x2 grid:
+
+    +------------------+------------------+
+    |                  |                  |
+    |     ZONE 1       |     ZONE 2       |
+    |   (top-left)     |   (top-right)    |
+    |                  |                  |
+    +------------------+------------------+
+    |                  |                  |
+    |     ZONE 3       |     ZONE 4       |
+    |  (bottom-left)   |  (bottom-right)  |
+    |                  |                  |
+    +------------------+------------------+
+
+When fire is detected, the system:
+    1. Identifies which zone the fire center falls in
+    2. Calculates pan and tilt servo angles for that pixel location
+    3. Sends AIM command to Arduino to point the nozzle
+    4. Activates the pump
+
+
+--------------------------------------------------------------------------------
+10. RUNNING COMPONENT TESTS
+--------------------------------------------------------------------------------
+
+Test each part of the system individually:
+    python test_system.py
+
+Tests run:
+    Camera        → checks if camera opens and captures a frame
+    Fire Detection → loads model and runs detection on one frame
+    Decision Engine → verifies 2-of-3 logic with known inputs
+    Targeting      → checks zone and servo angle calculations
+    Simulation     → verifies smoke and temp simulation values
+    Arduino        → tries to connect and read sensor data
+
+Run test_speech_now.py to verify voice output:
+    python test_speech_now.py
+    You should hear 3 spoken sentences.
+
+Run diagnose_voice.py if speech is not working:
+    python diagnose_voice.py
+    Shows exactly which TTS engine is available on your system.
+
+
+--------------------------------------------------------------------------------
+11. TROUBLESHOOTING
+--------------------------------------------------------------------------------
+
+PROBLEM: Camera not opening
+    → Check CAMERA_SOURCE in config.py
+    → For IP Webcam: verify phone and PC are on same WiFi
+    → For IP Webcam: open http://192.168.1.5:8080 in browser to verify
+    → For webcam: try CAMERA_INDEX = 1 or 2
+
+PROBLEM: Arduino not connecting
+    → Check SERIAL_PORT in config.py matches Device Manager port
+    → Make sure Arduino IDE Serial Monitor is CLOSED (can't share port)
+    → Try unplugging and replugging the Arduino
+
+PROBLEM: No fire detection (AI Vision never triggers)
+    → Run check_model.py to see what classes your model has
+    → If no "fire" class found, download a fire-trained model from
+      https://universe.roboflow.com/ (search "fire detection YOLOv8")
+    → Replace fire_model.pt with the downloaded model
+
+PROBLEM: No voice output
+    → Run python diagnose_voice.py for detailed diagnosis
+    → Run python test_speech_now.py to test speech in isolation
+    → Make sure volume is not muted on PC
+    → Check Settings → Time & Language → Speech → voices installed
+
+PROBLEM: False fire detections
+    → Increase FIRE_CONFIDENCE in config.py (e.g. 0.70)
+    → Use a proper fire-trained YOLOv8 model
+
+PROBLEM: Fire not confirmed even with real fire
+    → Lower FIRE_CONFIDENCE in config.py (e.g. 0.35)
+    → Lower SMOKE_THRESHOLD (e.g. 300)
+    → Lower TEMP_THRESHOLD (e.g. 40.0)
+
+
+--------------------------------------------------------------------------------
+12. FILE REFERENCE
+--------------------------------------------------------------------------------
+
+    main.py                 → Run this to start the system
+    config.py               → All settings — edit this for your setup
+    fire_detection.py       → YOLO AI fire detection
+    decision_engine.py      → 2-of-3 fire confirmation logic
+    voice_alert.py          → Text-to-speech alerts
+    dashboard.py            → Tkinter monitoring UI
+    arduino_comm.py         → Serial communication with Arduino
+    sensor_module.py        → Smoke and temperature reader
+    suppression_controller.py → Pump and servo control
+    targeting_system.py     → Zone and servo angle calculator
+    simulation_mode.py      → Fake sensor data for testing
+    fire_suppression.ino    → Upload this to Arduino
+    requirements.txt        → Python package list
+    test_system.py          → Component tests
+    test_speech_now.py      → Voice output test
+    diagnose_voice.py       → Voice troubleshooting
+    download_model.py       → Downloads base YOLO model
+    check_model.py          → Shows classes in loaded model
+
+
+================================================================================
+                                END OF MANUAL
+================================================================================
+
+
+fire_env\Scripts\activate
+python main.py
